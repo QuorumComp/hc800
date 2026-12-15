@@ -46,11 +46,11 @@ KIND ?= program
 
 ifeq ($(KIND),library)
 $(TARGET) : $(notdir $(SRCS:asm=obj))
-	@echo "\033[1;33m Collect\033[0m $(@F)"
+	@printf "\033[1;33m Collect\033[0m %s\n" "$(@F)"
 	@$(LIB) $@ a $+
 else
 $(TARGET) : $(notdir $(SRCS:asm=obj)) $(LIBS)
-	@echo "\033[1;33m    Link\033[0m $(@F)"
+	@printf "\033[1;33m    Link\033[0m %s\n" "$(@F)"
 	@$(LINK) $(LINKFLAGS) $+
 endif
 
@@ -62,7 +62,7 @@ $(notdir $(SRCS:asm=obj)): $(DEBUGSTAMP)
 
 %.obj : %.asm
 %.obj : %.asm $(DEPDIR)/%.d
-	@echo "\033[0;32mAssemble\033[0m $(@F)"
+	@printf "\033[0;32mAssemble\033[0m %s\n" "$(@F)"
 	@$(ASSEMBLE) -o$@ $<
 
 $(DEPDIR)/%.d: ;
