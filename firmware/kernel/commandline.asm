@@ -80,7 +80,11 @@ SysExecuteCommandLine:
 		push	hl	;push HL for reti pop
 		reti
 
-.error		pop	hl
+.error		pop	bc/de	; restore the caller's BC/DE that the prologue pushed:
+				; this path RETURNS, and the rings are independent, so
+				; both pairs must come back off. (The success path
+				; above deliberately leaves its orphans for SysExit.)
+		pop	hl
 		reti
 
 
@@ -123,6 +127,12 @@ SysExit:
 
 		ei
 
+		; SysExit's resume contract: the pops below assume a KExecute-launched
+		; client context — the HL ring orphans left by SysExecuteCommandLine's
+		; success path (ld hl,0 / push hl / reti) are what the three pops reach
+		; back through, landing on the launching kernel command loop's resume
+		; address. A KExit from any foreign context pops unrelated cells and
+		; reti lands on garbage: foreign-context KExit is NOT supported.
 		pop	bc/de
 
 		pop	hl	; discard KVector saved hl

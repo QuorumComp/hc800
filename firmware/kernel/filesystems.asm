@@ -308,6 +308,24 @@ FileClose:
 		ld	c,(ft+)
 		ld	b,(ft+)
 
+		; zero volume pointer = unopened/zeroed file struct: dispatching through
+		; it would jal to garbage and lose the machine (same guard as the
+		; directory handlers). DE = struct+2, file_Error = struct+10; the store
+		; must NOT ride FT — tst clobbers F (see DirectoryRead).
+		ld	de,ft
+		tst	bc
+		j/ne	.have_volume
+
+		add	de,file_Error-2
+		ld	t,ERROR_NOT_AVAILABLE
+		ld	(de+),t		; file_Error = ERROR_NOT_AVAILABLE (native step store)
+		pop	ft		; restore the caller's FT, balance the ft ring
+		ld	t,ERROR_NOT_AVAILABLE	; return contract: t = code, f = NE —
+		ld	f,FLAGS_NE		; set AFTER the pops (see DirectoryRead)
+		pop	bc/de/hl
+		j	(hl)
+
+.have_volume
 		; get close function
 		ld	ft,bc
 		add	ft,fs_Close
@@ -599,6 +617,27 @@ DirectoryRead:
 		ld	c,(ft+)
 		ld	b,(ft+)
 
+		; a zero volume pointer means an unopened/zeroed directory struct:
+		; dispatching through it would jal to garbage and lose the machine.
+		; Report not-available instead. DE = struct+2 (= &dir_Error): DE is
+		; scratch here — pusha saved the caller's DE and the epilogue pop
+		; restores it. The store must NOT ride FT: `tst bc` clobbers F (only
+		; CMP/TST write the flags) and F is FT's high half — after the tst,
+		; FT is flags:T, not the struct pointer. (And a plain store through
+		; FT is illegal — the byte rides T, as in FileRead's .not_available.)
+		ld	de,ft
+		tst	bc
+		j/ne	.have_volume
+
+		ld	t,ERROR_NOT_AVAILABLE
+		ld	(de+),t		; dir_Error = ERROR_NOT_AVAILABLE (native step store)
+		pop	ft		; restore the caller's FT, balance the ft ring
+		ld	t,ERROR_NOT_AVAILABLE	; return contract: t = code...
+		ld	f,FLAGS_NE		; ... f = NE — set AFTER the pops (they restore
+		pop	bc/de/hl		; FT); the C0 E9 PUSH ft/POPA passes FT through
+		j	(hl)
+
+.have_volume
 		; get read function
 		ld	ft,bc
 		add	ft,fs_ReadDir
@@ -630,6 +669,23 @@ DirectoryClose:
 		ld	c,(ft+)
 		ld	b,(ft+)
 
+		; zero volume pointer = unopened/zeroed directory struct: same guard as
+		; DirectoryRead — report not-available instead of jal-ing through
+		; garbage. DE = struct+2 (= &dir_Error); the store must NOT ride FT
+		; (tst clobbers F — see DirectoryRead).
+		ld	de,ft
+		tst	bc
+		j/ne	.have_volume
+
+		ld	t,ERROR_NOT_AVAILABLE
+		ld	(de+),t		; dir_Error = ERROR_NOT_AVAILABLE (native step store)
+		pop	ft		; restore the caller's FT, balance the ft ring
+		ld	t,ERROR_NOT_AVAILABLE	; return contract: t = code, f = NE —
+		ld	f,FLAGS_NE		; set AFTER the pops (see DirectoryRead)
+		pop	bc/de/hl
+		j	(hl)
+
+.have_volume
 		; get read function
 		ld	ft,bc
 		add	ft,fs_CloseDir
